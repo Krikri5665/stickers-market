@@ -190,14 +190,20 @@ async function api(req, res, url) {
     const banned = core.containsBanned(fetched.title);
     if (banned) return sendJson(res, 422, { error: 'banned_content' });
     const user = ensureUser(device);
+    // Display name comes from the form; the real Telegram title only feeds
+    // search tags. A @nickname inside the Telegram title is shown as the
+    // author, while deletion rights stay with whoever placed the pack.
+    const formName = String(body.name || '').trim().slice(0, 70);
+    const nick = (fetched.title.match(/@[A-Za-z0-9_]{3,32}/) || [])[0];
     const pack = {
-      id: v.parsed.shortName, shortName: v.parsed.shortName, title: fetched.title,
+      id: v.parsed.shortName, shortName: v.parsed.shortName,
+      title: formName || fetched.title, tgTitle: fetched.title,
       type: v.parsed.type, theme: body.theme, language: body.language,
-      author: user.name || 'Користувач', price: 0, url: v.parsed.url,
+      author: nick || user.name || 'Користувач', price: 0, url: v.parsed.url,
       desc: String(body.desc || '').trim().slice(0, 160), descEn: String(body.desc || '').trim().slice(0, 160),
       count: fetched.count, logo: fetched.logo, examples: fetched.examples,
       animated: !!fetched.animated,
-      tags: core.generateTags({ title: fetched.title, theme: body.theme, type: v.parsed.type, language: body.language, desc: body.desc }),
+      tags: core.generateTags({ title: (formName || fetched.title) + ' ' + fetched.title, theme: body.theme, type: v.parsed.type, language: body.language, desc: body.desc }),
       ownerDevice: device, clicks: 0, createdAt: new Date().toISOString(),
     };
     db.packs.push(pack); save();
