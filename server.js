@@ -16,6 +16,8 @@ const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || '';
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
 // ---------- DB ----------
@@ -57,6 +59,57 @@ function save() {
   const tmp = DB_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
   fs.renameSync(tmp, DB_FILE);
+  queueRemoteSave();
+}
+// ---------- Persistent storage (Supabase Free) ----------
+// Render's free disk resets on every deploy, so when SUPABASE_URL and
+// SUPABASE_SERVICE_KEY are set the whole DB JSON also lives in a Supabase
+// table app_state(id=1, data jsonb) and survives restarts/deploys.
+// Media previews are re-fetched from Telegram on startup when missing.
+let remoteSaveTimer = null;
+let remoteSaveInFlight = false;
+let remoteSavePending = false;
+function supabaseHeaders() {
+  return { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY,
+    'Content-Type': 'application/json' };
+}
+async function remoteLoad() {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return false;
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/app_state?id=eq.1&select=data',
+      { headers: supabaseHeaders() });
+    if (!r.ok) { console.error('supabase load', r.status); return false; }
+    const rows = await r.json();
+    const data = rows && rows[0] && rows[0].data;
+    if (data && Array.isArray(data.packs) && data.packs.length) {
+      db = data;
+      console.log('db loaded from Supabase, packs:', db.packs.length);
+      return true;
+    }
+    console.log('supabase empty, seeding remote from local db');
+    await remoteSaveNow();
+    return false;
+  } catch (e) { console.error('supabase load failed', e.message); return false; }
+}
+async function remoteSaveNow() {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return;
+  if (remoteSaveInFlight) { remoteSavePending = true; return; }
+  remoteSaveInFlight = true;
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/app_state', {
+      method: 'POST',
+      headers: { ...supabaseHeaders(), Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({ id: 1, data: db }),
+    });
+    if (!r.ok) console.error('supabase save', r.status, (await r.text()).slice(0, 200));
+  } catch (e) { console.error('supabase save failed', e.message); }
+  remoteSaveInFlight = false;
+  if (remoteSavePending) { remoteSavePending = false; queueRemoteSave(); }
+}
+function queueRemoteSave() {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return;
+  clearTimeout(remoteSaveTimer);
+  remoteSaveTimer = setTimeout(remoteSaveNow, 800);
 }
 
 // ---------- helpers ----------
@@ -148,7 +201,7 @@ async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // api, ...
 
   if (req.method === 'GET' && url.pathname === '/api/health') {
-    return sendJson(res, 200, { ok: true, telegramConfigured: !!TOKEN, packs: db.packs.length });
+    return sendJson(res, 200, { ok: true, telegramConfigured: !!TOKEN, persistent: !!(SUPABASE_URL && SUPABASE_KEY), packs: db.packs.length });
   }
   if (req.method === 'GET' && url.pathname === '/api/themes') {
     return sendJson(res, 200, { themes: core.CATALOG_THEMES.map(({id, uk, en}) => ({id, uk, en})) });
@@ -310,9 +363,12 @@ const server = http.createServer((req, res) => {
 async function repairAnimatedPacks() {
   if (!TOKEN) return;
   for (const p of db.packs || []) {
+    const missingMedia = [p.logo, ...(p.examples || []).map(e => e.file)]
+      .some(f => f && f.startsWith('/media/')
+        && !fs.existsSync(path.join(MEDIA_DIR, path.basename(f))));
     const bad = /\.(tgs|webm)$/i.test(p.logo || '')
       || (p.examples || []).some(e => /\.(tgs|webm)$/i.test(e.file || ''))
-      || p.animated === undefined;
+      || p.animated === undefined || missingMedia;
     if (!bad || !p.shortName) continue;
     try {
       const fresh = await fetchPackFromTelegram(
@@ -325,8 +381,9 @@ async function repairAnimatedPacks() {
   }
 }
 if (require.main === module) {
-  server.listen(PORT, () => {
+  server.listen(PORT, async () => {
     console.log(`STICKERS MARKET: http://localhost:${PORT} (telegram ${TOKEN ? 'configured' : 'NOT configured'})`);
+    await remoteLoad();
     repairAnimatedPacks();
   });
 }
