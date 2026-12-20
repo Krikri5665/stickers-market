@@ -72,3 +72,25 @@ test('tags include theme synonyms both languages', () => {
   const tags = core.generateTags({ title: 'Троянди', theme: 'love', type: 'emoji', language: 'uk' });
   assert.ok(tags.includes('любов') && tags.includes('love') && tags.includes('emoji') && tags.includes('troyandy'));
 });
+
+test('search finds by description, theme and type; tags from desc', () => {
+  const pack = { title: 'Троянди', desc: 'романтика для побачення', author: 'Кря',
+    shortName: 'roses_pack', theme: 'love', type: 'emoji', language: 'uk',
+    tags: core.generateTags({ title: 'Троянди', theme: 'love', type: 'emoji', language: 'uk', desc: 'романтика для побачення' }) };
+  assert.ok(core.searchScore(pack, 'побачення') > 0);
+  assert.ok(core.searchScore(pack, 'любов') > 0);
+  assert.ok(core.searchScore(pack, 'емодзі') > 0);
+  assert.ok(pack.tags.includes('побачення'));
+});
+
+test('validateTags cleans, dedupes, drops banned', () => {
+  assert.deepEqual(core.validateTags([' Коти ', 'коти', 'casino', 'x', 'Меми']),
+    ['Коти', 'Меми']);
+  assert.equal(core.validateTags('nope'), null);
+});
+
+test('validateSubmission rejects banned name/desc', () => {
+  const base = { url: 'https://t.me/addstickers/new_pack', type: 'stickers', theme: 'love', language: 'uk', agree: true };
+  assert.ok(core.validateSubmission({ ...base, desc: 'найкраще казино' }, []).errors.includes('banned_content'));
+  assert.equal(core.validateSubmission({ ...base, desc: 'доставка піци' }, []).ok, true);
+});
