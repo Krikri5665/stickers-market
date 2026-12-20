@@ -16,6 +16,7 @@ var currentLang = lsGet(LANG_KEY) === "en" ? "en" : "uk";
    живуть на сервері та однакові для всіх. Локально лишаються тільки
    id пристрою, мова інтерфейсу й чернетка форми. */
 var DEVICE_KEY = "stickers-market:device";
+var ADD_DRAFT_KEY = "stickers-market:add-draft";
 var deviceId = lsGet(DEVICE_KEY);
 if (!deviceId || !/^[A-Za-z0-9_-]{8,64}$/.test(deviceId)){
   deviceId = "dev-" + Date.now().toString(36) + "-" +
