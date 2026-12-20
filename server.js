@@ -138,7 +138,8 @@ async function fetchPackFromTelegram(parsed) {
     examples.push({ file, emoji: st.emoji || '' });
     if (!logo) logo = file;
   }
-  return { title: set.title, count: set.stickers.length, logo, examples };
+  const animated = set.stickers.some(st => st.is_animated || st.is_video);
+  return { title: set.title, count: set.stickers.length, logo, examples, animated };
 }
 
 // ---------- API ----------
@@ -195,6 +196,7 @@ async function api(req, res, url) {
       author: user.name || 'Користувач', price: 0, url: v.parsed.url,
       desc: String(body.desc || '').trim().slice(0, 160), descEn: String(body.desc || '').trim().slice(0, 160),
       count: fetched.count, logo: fetched.logo, examples: fetched.examples,
+      animated: !!fetched.animated,
       tags: core.generateTags({ title: fetched.title, theme: body.theme, type: v.parsed.type, language: body.language, desc: body.desc }),
       ownerDevice: device, clicks: 0, createdAt: new Date().toISOString(),
     };
@@ -303,12 +305,14 @@ async function repairAnimatedPacks() {
   if (!TOKEN) return;
   for (const p of db.packs || []) {
     const bad = /\.(tgs|webm)$/i.test(p.logo || '')
-      || (p.examples || []).some(e => /\.(tgs|webm)$/i.test(e.file || ''));
+      || (p.examples || []).some(e => /\.(tgs|webm)$/i.test(e.file || ''))
+      || p.animated === undefined;
     if (!bad || !p.shortName) continue;
     try {
       const fresh = await fetchPackFromTelegram(
         { shortName: p.shortName, type: p.type === 'emoji' ? 'emoji' : 'stickers' });
       p.logo = fresh.logo; p.examples = fresh.examples; p.count = fresh.count;
+      p.animated = !!fresh.animated;
       save();
       console.log('repaired previews for', p.shortName);
     } catch (e) { console.error('preview repair failed', p.shortName, e.message); }
