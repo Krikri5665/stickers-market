@@ -1,0 +1,276 @@
+'use strict';
+/*
+ * STICKERS MARKET — real backend, zero npm dependencies (Node >= 18).
+ * Data: JSON file in DATA_DIR (default ./data), atomic writes.
+ * Telegram token: only from env TELEGRAM_BOT_TOKEN, never sent to frontend.
+ */
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const core = require('./lib/core');
+
+const PORT = Number(process.env.PORT || 3000);
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const MEDIA_DIR = path.join(DATA_DIR, 'media');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+fs.mkdirSync(MEDIA_DIR, { recursive: true });
+
+// ---------- DB ----------
+function seed() {
+  return {
+    packs: [{
+      id: 'bachelor_26_ua', shortName: 'bachelor_26_ua', title: 'Холостяк 2026',
+      type: 'stickers', theme: 'love', language: 'uk', author: 'Кря', price: 0,
+      url: 'https://t.me/addstickers/bachelor_26_ua', count: 17,
+      logo: '/seed/bachelor-logo.webp',
+      examples: [
+        { file: '/seed/bachelor-1.webp', emoji: '🎄' },
+        { file: '/seed/bachelor-2.webp', emoji: '🌹' },
+        { file: '/seed/bachelor-3.webp', emoji: '🌹' },
+      ],
+      tags: core.generateTags({ title: 'Холостяк 2026', theme: 'love', type: 'stickers', language: 'uk' }),
+      ownerDevice: null, clicks: 0, createdAt: '2026-12-20T00:00:00.000Z',
+    }],
+    ratings: [],   // {packId, device, stars, at}
+    users: {},     // device -> {name, lang, opened:[packId], createdAt}
+    opens: [],     // {packId, device, at}
+  };
+}
+let db;
+try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
+catch { db = seed(); save(); }
+function save() {
+  const tmp = DB_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
+  fs.renameSync(tmp, DB_FILE);
+}
+
+// ---------- helpers ----------
+const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.webm':'video/webm', '.tgs':'application/octet-stream', '.json':'application/json', '.ico':'image/x-icon' };
+function sendJson(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > 64 * 1024) { reject(new Error('too_big')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}); } catch { reject(new Error('bad_json')); } });
+    req.on('error', reject);
+  });
+}
+function deviceOf(req) {
+  const d = String(req.headers['x-device-id'] || '').slice(0, 64);
+  return /^[A-Za-z0-9_-]{8,64}$/.test(d) ? d : null;
+}
+function ensureUser(device) {
+  if (!db.users[device]) db.users[device] = { name: 'Кря', lang: 'uk', opened: [], createdAt: new Date().toISOString() };
+  return db.users[device];
+}
+function publicPack(p, device) {
+  const rating = core.ratingOf(db.ratings, p.id);
+  const mine = device ? db.ratings.find(r => r.packId === p.id && r.device === device) : null;
+  return { ...p, rating, myRating: mine ? mine.stars : null, own: !!device && p.ownerDevice === device };
+}
+// simple per-IP rate limit for writes
+const hits = new Map();
+function rateLimited(req) {
+  const ip = req.socket.remoteAddress || '?';
+  const now = Date.now();
+  const arr = (hits.get(ip) || []).filter(t => now - t < 60000);
+  arr.push(now); hits.set(ip, arr);
+  return arr.length > 60;
+}
+
+// ---------- Telegram ----------
+async function tg(method, params) {
+  const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params),
+  });
+  const j = await r.json().catch(() => null);
+  if (!j || !j.ok) throw new Error('telegram_' + ((j && j.description) || r.status));
+  return j.result;
+}
+async function downloadTgFile(fileId, baseName) {
+  const f = await tg('getFile', { file_id: fileId });
+  const ext = path.extname(f.file_path || '') || '.webp';
+  const name = baseName + ext;
+  const dest = path.join(MEDIA_DIR, name);
+  if (!fs.existsSync(dest)) {
+    const r = await fetch(`https://api.telegram.org/file/bot${TOKEN}/${f.file_path}`);
+    if (!r.ok) throw new Error('telegram_download_' + r.status);
+    fs.writeFileSync(dest, Buffer.from(await r.arrayBuffer()));
+  }
+  return '/media/' + name;
+}
+async function fetchPackFromTelegram(parsed) {
+  const set = await tg('getStickerSet', { name: parsed.shortName });
+  const isEmoji = set.sticker_type === 'custom_emoji';
+  if ((parsed.type === 'emoji') !== isEmoji) {
+    const e = new Error('type_mismatch'); e.code = 'type_mismatch'; throw e;
+  }
+  const safe = parsed.shortName.replace(/[^A-Za-z0-9_-]/g, '_');
+  let logo = null;
+  if (set.thumbnail && set.thumbnail.file_id) logo = await downloadTgFile(set.thumbnail.file_id, safe + '-logo');
+  const examples = [];
+  for (let i = 0; i < Math.min(3, set.stickers.length); i++) {
+    const st = set.stickers[i];
+    const file = await downloadTgFile(st.file_id, `${safe}-${i + 1}`);
+    examples.push({ file, emoji: st.emoji || '' });
+    if (!logo) logo = file;
+  }
+  return { title: set.title, count: set.stickers.length, logo, examples };
+}
+
+// ---------- API ----------
+async function api(req, res, url) {
+  const device = deviceOf(req);
+  const parts = url.pathname.split('/').filter(Boolean); // api, ...
+
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    return sendJson(res, 200, { ok: true, telegramConfigured: !!TOKEN, packs: db.packs.length });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/themes') {
+    return sendJson(res, 200, { themes: core.CATALOG_THEMES.map(({id, uk, en}) => ({id, uk, en})) });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/packs') {
+    const lang = url.searchParams.get('lang') || 'uk';
+    const theme = url.searchParams.get('theme');
+    const q = url.searchParams.get('q') || '';
+    let list = db.packs.filter(p => core.langMatches(p, lang));
+    if (theme) list = list.filter(p => p.theme === theme);
+    let out = list.map(p => publicPack(p, device));
+    if (q) {
+      out = out.map(p => ({ p, s: core.searchScore(p, q) })).filter(x => x.s > 0)
+        .sort((a, b) => b.s - a.s || core.compareBest(a.p, b.p)).map(x => x.p);
+    } else {
+      out.sort(core.compareBest);
+    }
+    return sendJson(res, 200, { packs: out });
+  }
+  if (req.method === 'GET' && parts.length === 3 && parts[1] === 'packs') {
+    const p = db.packs.find(x => x.id === decodeURIComponent(parts[2]));
+    if (!p) return sendJson(res, 404, { error: 'not_found' });
+    return sendJson(res, 200, { pack: publicPack(p, device) });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/packs') {
+    if (rateLimited(req)) return sendJson(res, 429, { error: 'rate_limited' });
+    if (!device) return sendJson(res, 400, { error: 'no_device' });
+    const body = await readBody(req).catch(e => ({ __err: e.message }));
+    if (body.__err) return sendJson(res, 400, { error: body.__err });
+    const v = core.validateSubmission(body, db.packs);
+    if (!v.ok) return sendJson(res, 422, { error: v.errors[0], errors: v.errors });
+    if (!TOKEN) return sendJson(res, 503, { error: 'telegram_not_configured' });
+    let fetched;
+    try { fetched = await fetchPackFromTelegram(v.parsed); }
+    catch (e) {
+      if (e.code === 'type_mismatch') return sendJson(res, 422, { error: 'type_mismatch' });
+      return sendJson(res, 502, { error: 'telegram_fetch_failed', detail: String(e.message).slice(0, 200) });
+    }
+    const banned = core.containsBanned(fetched.title);
+    if (banned) return sendJson(res, 422, { error: 'banned_content' });
+    const user = ensureUser(device);
+    const pack = {
+      id: v.parsed.shortName, shortName: v.parsed.shortName, title: fetched.title,
+      type: v.parsed.type, theme: body.theme, language: body.language,
+      author: user.name || 'Користувач', price: 0, url: v.parsed.url,
+      count: fetched.count, logo: fetched.logo, examples: fetched.examples,
+      tags: core.generateTags({ title: fetched.title, theme: body.theme, type: v.parsed.type, language: body.language }),
+      ownerDevice: device, clicks: 0, createdAt: new Date().toISOString(),
+    };
+    db.packs.push(pack); save();
+    return sendJson(res, 201, { pack: publicPack(pack, device) });
+  }
+  if (req.method === 'DELETE' && parts.length === 3 && parts[1] === 'packs') {
+    const i = db.packs.findIndex(x => x.id === decodeURIComponent(parts[2]));
+    if (i < 0) return sendJson(res, 404, { error: 'not_found' });
+    if (!device || db.packs[i].ownerDevice !== device) return sendJson(res, 403, { error: 'not_owner' });
+    db.packs.splice(i, 1); save();
+    return sendJson(res, 200, { ok: true });
+  }
+  if (req.method === 'POST' && parts.length === 4 && parts[1] === 'packs' && ['rate','open','click'].includes(parts[3])) {
+    if (rateLimited(req)) return sendJson(res, 429, { error: 'rate_limited' });
+    if (!device) return sendJson(res, 400, { error: 'no_device' });
+    const p = db.packs.find(x => x.id === decodeURIComponent(parts[2]));
+    if (!p) return sendJson(res, 404, { error: 'not_found' });
+    const user = ensureUser(device);
+    if (parts[3] === 'rate') {
+      const body = await readBody(req).catch(() => ({}));
+      const stars = Number(body.stars);
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5) return sendJson(res, 422, { error: 'bad_stars' });
+      if (db.ratings.some(r => r.packId === p.id && r.device === device)) return sendJson(res, 409, { error: 'already_rated' });
+      db.ratings.push({ packId: p.id, device, stars, at: new Date().toISOString() });
+    } else if (parts[3] === 'open') {
+      if (!user.opened.includes(p.id)) user.opened.push(p.id);
+      db.opens.push({ packId: p.id, device, at: new Date().toISOString() });
+    } else {
+      p.clicks = (p.clicks || 0) + 1;
+    }
+    save();
+    return sendJson(res, 200, { pack: publicPack(p, device) });
+  }
+  if (url.pathname === '/api/me') {
+    if (!device) return sendJson(res, 400, { error: 'no_device' });
+    const user = ensureUser(device);
+    if (req.method === 'POST') {
+      const body = await readBody(req).catch(() => ({}));
+      if (typeof body.name === 'string' && body.name.trim()) user.name = body.name.trim().slice(0, 40);
+      if (['uk','en'].includes(body.lang)) user.lang = body.lang;
+      save();
+    }
+    const own = db.packs.filter(p => p.ownerDevice === device);
+    const ownIds = new Set(own.map(p => p.id));
+    const received = db.ratings.filter(r => ownIds.has(r.packId));
+    const stats = {
+      opened: user.opened.length,
+      ownPacks: own.length,
+      ratingsReceived: received.length,
+      fiveStarsReceived: received.filter(r => r.stars === 5).length,
+      telegramClicks: own.reduce((a, p) => a + (p.clicks || 0), 0),
+    };
+    return sendJson(res, 200, {
+      user: { name: user.name, lang: user.lang, status: core.accountStatus(own.length) },
+      stats, ownPacks: own.map(p => publicPack(p, device)),
+    });
+  }
+  return sendJson(res, 404, { error: 'not_found' });
+}
+
+// ---------- static ----------
+function serveStatic(req, res, url) {
+  let filePath;
+  if (url.pathname.startsWith('/media/')) {
+    const name = path.basename(decodeURIComponent(url.pathname));
+    filePath = path.join(MEDIA_DIR, name);
+  } else {
+    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    filePath = path.join(PUBLIC_DIR, rel);
+    if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
+    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) filePath = path.join(PUBLIC_DIR, 'index.html');
+  }
+  fs.readFile(filePath, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream',
+      'Cache-Control': url.pathname.startsWith('/media/') || url.pathname.startsWith('/seed/') ? 'public, max-age=86400' : 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+    });
+    res.end(data);
+  });
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname.startsWith('/api/')) {
+    api(req, res, url).catch(e => { console.error(e); sendJson(res, 500, { error: 'server_error' }); });
+  } else serveStatic(req, res, url);
+});
+if (require.main === module) {
+  server.listen(PORT, () => console.log(`STICKERS MARKET: http://localhost:${PORT} (telegram ${TOKEN ? 'configured' : 'NOT configured'})`));
+}
+module.exports = { server };

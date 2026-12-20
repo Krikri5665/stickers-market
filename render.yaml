@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: stickers-market
+    runtime: node
+    plan: free
+    buildCommand: echo "no build step"
+    startCommand: node server.js
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      # На безкоштовному тарифі файлова система тимчасова: дані скидаються
+      # при рестарті. Для постійних даних потрібен платний план + Persistent Disk
+      # (тоді DATA_DIR=/data і диск, підмонтований у /data). Деталі в README.
+      - key: DATA_DIR
+        value: ./data
