@@ -130,7 +130,11 @@ async function fetchPackFromTelegram(parsed) {
   const examples = [];
   for (let i = 0; i < Math.min(3, set.stickers.length); i++) {
     const st = set.stickers[i];
-    const file = await downloadTgFile(st.file_id, `${safe}-${i + 1}`);
+    // Animated (.tgs) and video (.webm) stickers do not render in a browser
+    // <img>; Telegram provides a static webp thumbnail for them.
+    const srcId = (st.is_animated || st.is_video) && st.thumbnail && st.thumbnail.file_id
+      ? st.thumbnail.file_id : st.file_id;
+    const file = await downloadTgFile(srcId, `${safe}-${i + 1}`);
     examples.push({ file, emoji: st.emoji || '' });
     if (!logo) logo = file;
   }
@@ -293,7 +297,27 @@ const server = http.createServer((req, res) => {
     api(req, res, url).catch(e => { console.error(e); sendJson(res, 500, { error: 'server_error' }); });
   } else serveStatic(req, res, url);
 });
+// Packs added before the thumbnail fix may hold .tgs/.webm previews that a
+// browser cannot show; refetch their logo/examples once at startup.
+async function repairAnimatedPacks() {
+  if (!TOKEN) return;
+  for (const p of db.packs || []) {
+    const bad = /\.(tgs|webm)$/i.test(p.logo || '')
+      || (p.examples || []).some(e => /\.(tgs|webm)$/i.test(e.file || ''));
+    if (!bad || !p.shortName) continue;
+    try {
+      const fresh = await fetchPackFromTelegram(
+        { shortName: p.shortName, type: p.type === 'emoji' ? 'emoji' : 'stickers' });
+      p.logo = fresh.logo; p.examples = fresh.examples; p.count = fresh.count;
+      save();
+      console.log('repaired previews for', p.shortName);
+    } catch (e) { console.error('preview repair failed', p.shortName, e.message); }
+  }
+}
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`STICKERS MARKET: http://localhost:${PORT} (telegram ${TOKEN ? 'configured' : 'NOT configured'})`));
+  server.listen(PORT, () => {
+    console.log(`STICKERS MARKET: http://localhost:${PORT} (telegram ${TOKEN ? 'configured' : 'NOT configured'})`);
+    repairAnimatedPacks();
+  });
 }
 module.exports = { server };
