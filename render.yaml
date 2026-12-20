@@ -6,8 +6,8 @@ services:
     buildCommand: echo "no build step"
     startCommand: node server.js
     envVars:
-      - key: TELEGRAM_BOT_TOKEN
-        sync: false
+      # TELEGRAM_BOT_TOKEN додається вручну в Render Environment і тут
+      # навмисно не оголошений, щоб Blueprint-синхронізація його не скидала.
       # На безкоштовному тарифі файлова система тимчасова: дані скидаються
       # при рестарті. Для постійних даних потрібен платний план + Persistent Disk
       # (тоді DATA_DIR=/data і диск, підмонтований у /data). Деталі в README.
