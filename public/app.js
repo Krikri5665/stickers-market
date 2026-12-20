@@ -507,7 +507,7 @@ function packInfoRows(p){
     : p.lang === "Без тексту" ? t("langNone") : t("langUk")]);
   if (p.count) rows.push([t("infoCount"), String(p.count)]);
   rows.push([t("infoPrice"), p.price ? escHTML(p.price) : t("free")]);
-  if (p.author) rows.push([t("infoAuthor"), escHTML(p.mine ? accountName() : p.author)]);
+  if (p.author) rows.push([t("infoAuthor"), escHTML(p.author)]);
   return rows;
 }
 function packInfoHTML(rows){
@@ -711,7 +711,7 @@ function matchPack(p, q, qCanon){
     {weight:0.97, exactTier:0, values:(p.tags || []).slice()},
     {weight:0.9, exactTier:1, values:[p.desc, p.descEn]},
     {weight:0.85, exactTier:1, values:[
-      p.mine ? accountName() : p.author,
+      p.author,
       theme ? theme.name : "", theme ? theme.nameEn : "",
       p.type, p.type === "емодзі" ? "emoji" : "stickers",
       p.lang, parsed ? parsed.slug.replace(/_/g, " ") : ""
