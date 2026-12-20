@@ -53,7 +53,7 @@ function mapPack(p){
   return {
     id:p.id, name:p.title, nameEn:p.titleEn || p.title,
     type:p.type === "emoji" ? "емодзі" : "стікери",
-    count:p.count || 0, theme:theme,
+    count:p.count || 0, theme:theme, animated:!!p.animated,
     lang:LANG_FROM_SERVER[p.language] || "Без тексту",
     author:p.author || "", mine:!!p.own, real:true,
     userAdded:!!p.own,
@@ -156,6 +156,7 @@ var STRINGS = {
     tapOpen:"натисни, щоб відкрити сторінку пака",
     countInPack:"{n} шт. у паку", logoAlt:"Логотип пака «{name}»",
     infoType:"Тип", infoTheme:"Тема", infoLang:"Мова", infoCount:"Кількість",
+    infoAnimated:"Анімовані", yes:"Так",
     infoPrice:"Ціна", infoAuthor:"Автор", free:"Безкоштовно",
     langUk:"Українська", langEn:"Англійська", langNone:"Без тексту",
     examplesStickers:"Приклади стікерів", examplesEmoji:"Приклади емодзі",
@@ -276,6 +277,7 @@ var STRINGS = {
     tapOpen:"tap to open the pack page",
     countInPack:"{n} in the pack", logoAlt:"“{name}” pack logo",
     infoType:"Type", infoTheme:"Theme", infoLang:"Language", infoCount:"Count",
+    infoAnimated:"Animated", yes:"Yes",
     infoPrice:"Price", infoAuthor:"Author", free:"Free",
     langUk:"Ukrainian", langEn:"English", langNone:"No text",
     examplesStickers:"Sticker examples", examplesEmoji:"Emoji examples",
@@ -499,6 +501,7 @@ function packInfoRows(p){
   var rows = [
     [t("infoType"), typeLabel(p)]
   ];
+  if (p.animated) rows.push([t("infoAnimated"), t("yes")]);
   if (theme) rows.push([t("infoTheme"), themeName(theme)]);
   rows.push([t("infoLang"), p.lang === "Англійська" ? t("langEn")
     : p.lang === "Без тексту" ? t("langNone") : t("langUk")]);
