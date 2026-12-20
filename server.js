@@ -22,7 +22,9 @@ fs.mkdirSync(MEDIA_DIR, { recursive: true });
 function seed() {
   return {
     packs: [{
-      id: 'bachelor_26_ua', shortName: 'bachelor_26_ua', title: 'Холостяк 2026',
+      id: 'bachelor_26_ua', shortName: 'bachelor_26_ua', title: 'Холостяк 2026', titleEn: 'The Bachelor 2026',
+      desc: 'Романтика з трояндою: «Це тобі», «Кохаю», «Погуляємо?»',
+      descEn: 'Romance with a rose: “This is for you”, “Love you”, “Shall we go for a walk?”',
       type: 'stickers', theme: 'love', language: 'uk', author: 'Кря', price: 0,
       url: 'https://t.me/addstickers/bachelor_26_ua', count: 17,
       logo: '/seed/bachelor-logo.webp',
@@ -42,6 +44,15 @@ function seed() {
 let db;
 try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
 catch { db = seed(); save(); }
+// Migration for DBs created before desc/titleEn existed (e.g. live Render).
+for (const p of db.packs || []) {
+  if (p.id === 'bachelor_26_ua') {
+    if (!p.titleEn) p.titleEn = 'The Bachelor 2026';
+    if (!p.desc) p.desc = 'Романтика з трояндою: «Це тобі», «Кохаю», «Погуляємо?»';
+    if (!p.descEn) p.descEn = 'Romance with a rose: “This is for you”, “Love you”, “Shall we go for a walk?”';
+  }
+  if (p.desc === undefined) p.desc = '';
+}
 function save() {
   const tmp = DB_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
@@ -141,7 +152,7 @@ async function api(req, res, url) {
     const lang = url.searchParams.get('lang') || 'uk';
     const theme = url.searchParams.get('theme');
     const q = url.searchParams.get('q') || '';
-    let list = db.packs.filter(p => core.langMatches(p, lang));
+    let list = lang === 'all' ? db.packs.slice() : db.packs.filter(p => core.langMatches(p, lang));
     if (theme) list = list.filter(p => p.theme === theme);
     let out = list.map(p => publicPack(p, device));
     if (q) {
@@ -178,8 +189,9 @@ async function api(req, res, url) {
       id: v.parsed.shortName, shortName: v.parsed.shortName, title: fetched.title,
       type: v.parsed.type, theme: body.theme, language: body.language,
       author: user.name || 'Користувач', price: 0, url: v.parsed.url,
+      desc: String(body.desc || '').trim().slice(0, 160), descEn: String(body.desc || '').trim().slice(0, 160),
       count: fetched.count, logo: fetched.logo, examples: fetched.examples,
-      tags: core.generateTags({ title: fetched.title, theme: body.theme, type: v.parsed.type, language: body.language }),
+      tags: core.generateTags({ title: fetched.title, theme: body.theme, type: v.parsed.type, language: body.language, desc: body.desc }),
       ownerDevice: device, clicks: 0, createdAt: new Date().toISOString(),
     };
     db.packs.push(pack); save();
@@ -191,6 +203,17 @@ async function api(req, res, url) {
     if (!device || db.packs[i].ownerDevice !== device) return sendJson(res, 403, { error: 'not_owner' });
     db.packs.splice(i, 1); save();
     return sendJson(res, 200, { ok: true });
+  }
+  if (req.method === 'POST' && parts.length === 4 && parts[1] === 'packs' && parts[3] === 'tags') {
+    if (rateLimited(req)) return sendJson(res, 429, { error: 'rate_limited' });
+    const p = db.packs.find(x => x.id === decodeURIComponent(parts[2]));
+    if (!p) return sendJson(res, 404, { error: 'not_found' });
+    if (!device || p.ownerDevice !== device) return sendJson(res, 403, { error: 'not_owner' });
+    const body = await readBody(req).catch(() => ({}));
+    const tags = core.validateTags(body.tags);
+    if (!tags) return sendJson(res, 422, { error: 'bad_tags' });
+    p.tags = tags; save();
+    return sendJson(res, 200, { pack: publicPack(p, device) });
   }
   if (req.method === 'POST' && parts.length === 4 && parts[1] === 'packs' && ['rate','open','click'].includes(parts[3])) {
     if (rateLimited(req)) return sendJson(res, 429, { error: 'rate_limited' });
