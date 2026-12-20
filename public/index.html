@@ -3,15 +3,188 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>STICKERS MARKET</title>
+<meta name="color-scheme" content="light dark">
 <meta name="description" content="Стікери та емодзі для Telegram">
+<link rel="icon" href="/seed/bachelor-logo.webp">
+<title>STICKERS MARKET</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<main id="app"></main>
-<nav id="menu" aria-label="Menu"></nav>
-<div id="modal" hidden></div>
-<div id="toast" hidden></div>
+<div class="wrap" id="homeView">
+
+  <header>
+    <h1>STICKERS <span class="grad">MARKET</span></h1>
+    <div class="title-rule"></div>
+    <p class="tagline" data-i18n="tagline">Стікери та емодзі для Telegram</p>
+    <button class="search search-open" id="openSearch" type="button" data-i18n-aria="openSearch" aria-label="Відкрити пошук стікерів">
+      <span class="search-placeholder" data-i18n="searchPlaceholder">Пошук стікерів</span>
+      <span class="search-go">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <span data-i18n="find">Знайти</span>
+      </span>
+    </button>
+  </header>
+
+  <section id="topSection">
+    <div class="sec-head"><h2><span class="bar"></span><span data-i18n="top">ТОП</span></h2>
+      <span class="sec-note" id="topSwipeNote"><span data-i18n="swipe">гортай убік</span>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M14 6l6 6-6 6"/></svg>
+      </span></div>
+    <div class="top-strip" id="topStrip"></div>
+    <div class="dots" id="topDots"></div>
+    <div id="topEmpty" hidden></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2><span class="bar"></span><span data-i18n="catalog">Каталог</span></h2></div>
+    <div class="themes" id="themes"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2><span class="bar"></span><span data-i18n="creators">Творцям</span></h2></div>
+    <button class="add-own-btn" id="addOwnBtn" type="button">
+      <span class="plus">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </span>
+      <span data-i18n="addOwn">Додати свої стікери</span>
+    </button>
+  </section>
+
+  <section id="bestSection">
+    <div class="sec-head"><h2><span class="bar"></span><span data-i18n="best">Найкраще</span></h2></div>
+    <div class="best-grid" id="bestGrid"></div>
+  </section>
+
+  <footer data-i18n="footer">STICKERS MARKET · тільки справжні паки з посиланнями Telegram</footer>
+</div>
+
+<div class="wrap search-page" id="searchPage" hidden>
+  <div class="search-head">
+    <div class="search-top">
+      <button class="back-circle" id="searchBack" type="button" data-i18n-aria="back" aria-label="Назад">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      </button>
+      <form class="search search-bar" id="searchForm">
+        <svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input id="searchInput" type="search" placeholder="Пошук стікерів" data-i18n-placeholder="searchPlaceholder" autocomplete="off" enterkeyhint="search" data-i18n-aria="searchPlaceholder" aria-label="Пошук стікерів">
+        <button class="search-clear" id="clearSearch" type="button" data-i18n-aria="clearSearch" aria-label="Очистити пошук" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <button class="search-go search-submit" type="submit" data-i18n-aria="find" aria-label="Знайти">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+          <span data-i18n="find">Знайти</span>
+        </button>
+      </form>
+    </div>
+    <div class="filter-bar" role="group" data-i18n-aria="filterLabel" aria-label="Фільтр за типом">
+      <button class="filter-btn on" type="button" data-filter="all" aria-pressed="true" data-i18n="all">Усе</button>
+      <button class="filter-btn" type="button" data-filter="стікери" aria-pressed="false" data-i18n="stickers">Стікери</button>
+      <button class="filter-btn" type="button" data-filter="емодзі" aria-pressed="false" data-i18n="emoji">Емодзі</button>
+    </div>
+  </div>
+  <div class="pack-list search-results" id="searchResults"></div>
+</div>
+
+<div class="wrap search-page" id="catalogPage" hidden>
+  <div class="search-head">
+    <div class="search-top">
+      <button class="back-circle" id="catalogBack" type="button" data-i18n-aria="back" aria-label="Назад">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      </button>
+      <div class="catalog-title" id="catalogTitle">
+        <span class="tic" id="catalogTitleIcon"></span>
+        <h2 class="catalog-name" id="catalogName"></h2>
+      </div>
+    </div>
+  </div>
+  <div class="pack-list search-results" id="catalogResults"></div>
+</div>
+
+<div class="wrap search-page" id="addPage" hidden>
+  <div class="search-head">
+    <div class="search-top">
+      <button class="back-circle" id="addBack" type="button" data-i18n-aria="back" aria-label="Назад">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      </button>
+      <div class="catalog-title">
+        <span class="tic" style="background:var(--grad);color:#fff">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </span>
+        <h2 class="catalog-name" data-i18n="addPack">Створити пак</h2>
+      </div>
+    </div>
+  </div>
+  <div id="addContent"></div>
+</div>
+
+<div class="wrap search-page" id="profilePage" hidden>
+  <div class="search-head">
+    <div class="search-top">
+      <button class="back-circle" id="profileBack" type="button" data-i18n-aria="back" aria-label="Назад">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      </button>
+      <div class="catalog-title">
+        <span class="tic" style="background:var(--grad);color:#fff">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c1.2-3.4 3.9-5 7.2-5s6 1.6 7.2 5"/></svg>
+        </span>
+        <h2 class="catalog-name" data-i18n="account">Акаунт</h2>
+        <span class="catalog-count" id="profileLangBadge">UA</span>
+      </div>
+    </div>
+  </div>
+  <div id="profileContent"></div>
+</div>
+
+<div class="wrap pack-page" id="packPage" hidden></div>
+
+<nav class="bottom-nav" data-i18n-aria="mainMenu" aria-label="Головне меню">
+  <button class="nav-btn on" type="button" data-tab="home" aria-current="page">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4l8 7.2"/><path d="M6.2 9.6V20h11.6V9.6"/><path d="M9.8 20v-5.4h4.4V20"/></svg>
+    <span class="nav-label" data-i18n="home">Головна</span>
+  </button>
+  <button class="nav-btn" type="button" data-tab="search">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+    <span class="nav-label" data-i18n="search">Пошук</span>
+  </button>
+  <button class="nav-btn" type="button" data-tab="random" data-i18n-aria="randomAria" aria-label="Рандом — відкрити випадковий пак">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20.2 7.4 12 12 3.8 7.4Z" fill="currentColor" fill-opacity=".22" stroke="none"/><path d="M3.8 7.4 12 12v9.2L3.8 16.6Z" fill="currentColor" fill-opacity=".10" stroke="none"/><path d="M20.2 7.4 12 12v9.2l8.2-4.6Z" fill="currentColor" fill-opacity=".34" stroke="none"/><path d="M12 2.8 20.2 7.4v9.2L12 21.2 3.8 16.6V7.4Z"/><path d="M3.8 7.4 12 12l8.2-4.6M12 12v9.2"/><circle cx="12" cy="7.4" r="1.05" fill="currentColor" stroke="none"/><circle cx="6.5" cy="11.1" r=".95" fill="currentColor" stroke="none"/><circle cx="9.3" cy="15.6" r=".95" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".95" fill="currentColor" stroke="none"/><circle cx="16.1" cy="14" r=".95" fill="currentColor" stroke="none"/><circle cx="14.7" cy="17.5" r=".95" fill="currentColor" stroke="none"/></svg>
+    <span class="nav-label" data-i18n="random">Рандом</span>
+  </button>
+  <button class="nav-btn" type="button" data-tab="add">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <span class="nav-label" data-i18n="add">Додати</span>
+  </button>
+  <button class="nav-btn" type="button" data-tab="profile">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c1.2-3.4 3.9-5 7.2-5s6 1.6 7.2 5"/></svg>
+    <span class="nav-label" data-i18n="profile">Профіль</span>
+  </button>
+</nav>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" data-i18n-aria="zoomedSticker" aria-label="Збільшений стікер">
+  <div class="zoom-card" id="zoomCard"></div>
+</div>
+
+<div class="overlay" id="reportOverlay" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+  <div class="report-card">
+    <button class="zoom-x" id="reportCloseX" type="button" data-i18n-aria="close" aria-label="Закрити">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="report-icon">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 21.5v-17"/><path d="M5.5 4.5h12.8l-2.7 4 2.7 4H5.5"/></svg>
+    </div>
+    <p class="report-title" id="reportTitle" data-i18n="reportTitle">Побачили порушення авторських прав? Напишіть у підтримку</p>
+    <a class="report-support-btn" href="https://t.me/kri_support_bot" target="_blank" rel="noopener noreferrer" data-i18n="reportSupport">Написати в підтримку</a>
+    <button class="zoom-close-btn" id="reportCloseBtn" type="button" style="margin-top:10px" data-i18n="close">Закрити</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span class="toast-ic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+  <span id="toastText"></span>
+</div>
 <script src="/app.js"></script>
 </body>
 </html>
