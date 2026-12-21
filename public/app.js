@@ -505,7 +505,10 @@ function packInfoRows(p){
     : p.lang === "Без тексту" ? t("langNone") : t("langUk")]);
   if (p.count) rows.push([t("infoCount"), String(p.count)]);
   rows.push([t("infoPrice"), p.price ? escHTML(p.price) : t("free")]);
-  if (p.author) rows.push([t("infoAuthor"), escHTML(p.author)]);
+  if (p.author) rows.push([t("infoAuthor"), /^@[A-Za-z0-9_]{3,32}$/.test(p.author)
+      ? '<a class="author-link" href="https://t.me/' + p.author.slice(1)
+        + '" target="_blank" rel="noopener noreferrer">' + escHTML(p.author) + '</a>'
+      : escHTML(p.author)]);
   return rows;
 }
 function packInfoHTML(rows){
@@ -2262,3 +2265,20 @@ document.addEventListener("click", function(e){
   if (e.target.id === "certOverlay" || e.target.id === "certCloseBtn"
       || (e.target.closest && e.target.closest("#certCloseX"))) closeCertificate();
 });
+
+/* Логотип із фоном (непрозорий) заповнює рамку повністю,
+   прозорий лишається цілим із відступами */
+document.addEventListener("load", function(e){
+  var img = e.target;
+  if (!img || img.tagName !== "IMG") return;
+  if (!img.closest || !(img.closest(".pack-logo") || img.classList.contains("top-logo"))) return;
+  try {
+    var c = document.createElement("canvas"); c.width = c.height = 8;
+    var x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(img, 0, 0, 8, 8);
+    var d = x.getImageData(0, 0, 8, 8).data;
+    var corners = [3, 7 * 4 + 3, 7 * 8 * 4 + 3, (7 * 8 + 7) * 4 + 3];
+    var opaque = corners.every(function(i){ return d[i] > 250; });
+    if (opaque) img.classList.add("fill");
+  } catch (err) {}
+}, true);

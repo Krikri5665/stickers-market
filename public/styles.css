@@ -792,3 +792,7 @@ textarea.add-input{height:auto;min-height:74px;padding:13px 15px;resize:vertical
 .cert-card img{width:100%;border-radius:22px;box-shadow:0 24px 70px rgba(0,0,0,.5);display:block}
 .cert-download{display:block;margin-top:14px;padding:15px;border-radius:16px;color:#fff;
   font-weight:800;text-decoration:none;background:linear-gradient(135deg,#f5b942,#e11d48)}
+
+.author-link{color:var(--accent,#7c3aed);font-weight:800;text-decoration:none}
+
+.pack-logo img.fill,.top-logo.fill{object-fit:cover;padding:0}
