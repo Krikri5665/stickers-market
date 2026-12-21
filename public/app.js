@@ -355,7 +355,7 @@ function escHTML(v){
 function accountName(){
   if (ME && ME.user && ME.user.name) return ME.user.name;
   var n = (lsGet(NAME_KEY) || "").trim();
-  return n || "Кря";
+  return n || "Користувач";
 }
 /* Відкриті паки рахуються для нагород: різні справжні паки, локально.
    Id паків, яких уже немає в маркеті, у рахунок не йдуть */
@@ -1838,6 +1838,7 @@ function renderProfile(){
     var pct = Math.round(a.progress / a.target * 100);
     var extra = i >= AWARDS_VISIBLE;
     return '<div class="award' + (earned ? ' earned' : '') + (extra ? ' award-extra' : '') + '"'
+      + (earned ? ' data-award="' + i + '" role="button" tabindex="0"' : '')
       + (extra && !awardsExpanded ? ' hidden' : '') + '>'
       + '<span class="award-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'
       + AWARD_ICONS[a.icon] + '</svg></span>'
@@ -2193,4 +2194,71 @@ applyLanguage(currentLang, false);
 loadData().then(function(){
   applyLanguage(currentLang, false);
   route();
+});
+
+/* Грамота за отриману нагороду: фото з імʼям акаунта, можна завантажити */
+function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+  var words = String(text).split(" "), line = "", yy = y;
+  for (var i = 0; i < words.length; i++){
+    var test = line ? line + " " + words[i] : words[i];
+    if (ctx.measureText(test).width > maxWidth && line){
+      ctx.fillText(line, x, yy); line = words[i]; yy += lineHeight;
+    } else line = test;
+  }
+  if (line) ctx.fillText(line, x, yy);
+  return yy;
+}
+function makeCertificate(award){
+  var c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+  var x = c.getContext("2d");
+  var g = x.createLinearGradient(0, 0, 1080, 1350);
+  g.addColorStop(0, "#2a1656"); g.addColorStop(.55, "#4c1d95"); g.addColorStop(1, "#9d174d");
+  x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+  x.strokeStyle = "#f5b942"; x.lineWidth = 10; x.strokeRect(46, 46, 988, 1258);
+  x.strokeStyle = "rgba(245,185,66,.45)"; x.lineWidth = 3; x.strokeRect(74, 74, 932, 1202);
+  x.textAlign = "center"; x.fillStyle = "#f5b942";
+  x.font = "800 44px system-ui, sans-serif";
+  x.fillText("STICKERS MARKET", 540, 190);
+  /* медаль */
+  var mg = x.createRadialGradient(490, 320, 20, 540, 380, 130);
+  mg.addColorStop(0, "#fde68a"); mg.addColorStop(1, "#d97706");
+  x.fillStyle = mg; x.beginPath(); x.arc(540, 385, 118, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = "#fff7ed"; x.lineWidth = 6; x.stroke();
+  x.fillStyle = "#fff7ed"; x.font = "120px system-ui, sans-serif";
+  x.fillText("★", 540, 428);
+  x.fillStyle = "#ffffff"; x.font = "800 64px system-ui, sans-serif";
+  x.fillText(currentLang === "en" ? "CERTIFICATE" : "ГРАМОТА", 540, 620);
+  x.fillStyle = "#e9d5ff"; x.font = "600 36px system-ui, sans-serif";
+  x.fillText(currentLang === "en" ? "Awarded to" : "Нагороджується", 540, 700);
+  x.fillStyle = "#ffffff"; x.font = "800 76px system-ui, sans-serif";
+  wrapText(x, accountName(), 540, 800, 880, 88);
+  x.fillStyle = "#f5b942"; x.font = "800 54px system-ui, sans-serif";
+  wrapText(x, "«" + award.title + "»", 540, 960, 880, 66);
+  x.fillStyle = "#e9d5ff"; x.font = "600 34px system-ui, sans-serif";
+  wrapText(x, award.note, 540, 1075, 840, 44);
+  var d = new Date();
+  var date = d.toLocaleDateString(currentLang === "en" ? "en-GB" : "uk-UA");
+  x.fillStyle = "#c4b5fd"; x.font = "600 32px system-ui, sans-serif";
+  x.fillText(date + " · stickers-market.onrender.com", 540, 1215);
+  return c.toDataURL("image/png");
+}
+function openCertificate(award){
+  var url = makeCertificate(award);
+  document.getElementById("certImg").src = url;
+  var dl = document.getElementById("certDownload");
+  dl.href = url;
+  dl.download = "gramota-" + award.title.replace(/[^\p{L}\p{N}]+/gu, "-") + ".png";
+  document.getElementById("certOverlay").classList.add("open");
+}
+function closeCertificate(){
+  document.getElementById("certOverlay").classList.remove("open");
+}
+document.addEventListener("click", function(e){
+  var card = e.target.closest ? e.target.closest("[data-award]") : null;
+  if (card){
+    var a = awardsData()[Number(card.getAttribute("data-award"))];
+    if (a && a.progress >= a.target) openCertificate(a);
+  }
+  if (e.target.id === "certOverlay" || e.target.id === "certCloseBtn"
+      || (e.target.closest && e.target.closest("#certCloseX"))) closeCertificate();
 });

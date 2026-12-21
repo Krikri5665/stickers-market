@@ -786,3 +786,9 @@ textarea.add-input{height:auto;min-height:74px;padding:13px 15px;resize:vertical
   border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);
   font:inherit;font-size:16px;font-weight:800;cursor:pointer}
 .zoom-close-btn:active{transform:scale(.98)}
+
+.award.earned{cursor:pointer}
+.cert-card{position:relative;max-width:min(440px,92vw);width:100%;text-align:center}
+.cert-card img{width:100%;border-radius:22px;box-shadow:0 24px 70px rgba(0,0,0,.5);display:block}
+.cert-download{display:block;margin-top:14px;padding:15px;border-radius:16px;color:#fff;
+  font-weight:800;text-decoration:none;background:linear-gradient(135deg,#f5b942,#e11d48)}
