@@ -18,6 +18,9 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+let remoteSaveTimer = null;
+let remoteSaveInFlight = false;
+let remoteSavePending = false;
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
 // ---------- DB ----------
@@ -66,9 +69,6 @@ function save() {
 // SUPABASE_SERVICE_KEY are set the whole DB JSON also lives in a Supabase
 // table app_state(id=1, data jsonb) and survives restarts/deploys.
 // Media previews are re-fetched from Telegram on startup when missing.
-let remoteSaveTimer = null;
-let remoteSaveInFlight = false;
-let remoteSavePending = false;
 function supabaseHeaders() {
   return { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY,
     'Content-Type': 'application/json' };
