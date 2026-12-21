@@ -237,6 +237,7 @@ async function api(req, res, url) {
       if (!title) return sendJson(res, 422, { error: 'bad_title' });
       p.title = title;
       if (body.author) p.author = String(body.author).trim().slice(0, 40);
+      if (body.theme && core.THEMES.some(t => t.id === body.theme)) p.theme = body.theme;
       save();
       return sendJson(res, 200, { ok: true, id: p.id, title: p.title, author: p.author });
     }
