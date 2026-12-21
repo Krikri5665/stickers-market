@@ -55,7 +55,9 @@
     </div>
     <p class="muted" id="msg" style="margin:10px 2px 0"></p>
   </div>
-  <div id="cards"></div><div id="list"></div>
+  <div id="cards"></div>
+<div class="row"><input id="q" type="search" placeholder="Пошук стікерпаків: назва, автор, тема…"></div>
+<div id="list"></div>
 </div>
 <script>
 var keyInput=document.getElementById('key');
@@ -84,7 +86,17 @@ async function load(){
         .map(function(c){return '<div class="card"><b>'+c[1]+'</b><span>'+c[0]+'</span></div>';}).join('')
       +'</div>';
     msg.textContent='Доступ відкрито ✅';
-    document.getElementById('list').innerHTML=data.packs.map(function(p){
+    window.__packs=data.packs;renderList();
+  }catch(e){msg.textContent='Помилка мережі.';}
+}
+function renderList(){
+    var q=(document.getElementById('q').value||'').trim().toLowerCase();
+    var packs=(window.__packs||[]).filter(function(p){
+      if(!q)return true;
+      return [p.title,p.tgTitle,p.author,p.theme,p.type,p.desc,(p.tags||[]).join(' ')]
+        .join(' ').toLowerCase().indexOf(q)>=0;
+    });
+    document.getElementById('list').innerHTML=packs.map(function(p){
       return '<div class="pack">'+(p.logo?'<img src="'+esc(p.logo)+'" alt="">':'')
       +'<div class="main"><div class="name">'+esc(p.title)+'</div>'
       +'<div class="muted">'+esc(p.type==='emoji'?'Емодзі':'Стікери')+(p.animated?' · Анімовані':'')
@@ -98,7 +110,7 @@ async function load(){
       +'<button data-pin="-1" data-id="'+esc(p.id)+'" class="'+(p.pinned===-1?'on':'')+'">⬇ Внизу</button></div>'
       +'</div></div>'
       +'<button class="del" data-del="'+esc(p.id)+'">Видалити</button></div>';
-    }).join('')||'<p class="muted">Паків немає.</p>';
+    }).join('')||'<p class="muted">Нічого не знайдено.</p>';
     document.querySelectorAll('[data-pin]').forEach(function(b){
       b.onclick=async function(){
         var r=await fetch('/api/admin/packs/'+encodeURIComponent(b.getAttribute('data-id'))+'/pin',
@@ -115,8 +127,8 @@ async function load(){
         if(r.ok)load();else alert('Не вдалося видалити.');
       };
     });
-  }catch(e){msg.textContent='Помилка мережі.';}
 }
+document.getElementById('q').addEventListener('input',renderList);
 document.getElementById('load').onclick=load;
 document.getElementById('refresh').onclick=load;
 keyInput.addEventListener('keydown',function(e){if(e.key==='Enter')load();});
