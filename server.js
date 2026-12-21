@@ -229,6 +229,17 @@ async function api(req, res, url) {
       save();
       return sendJson(res, 200, { ok: true, removed: removed.id });
     }
+    if (req.method === 'POST' && parts.length === 5 && parts[1] === 'admin' && parts[2] === 'packs' && parts[4] === 'rename') {
+      const p = db.packs.find(x => x.id === decodeURIComponent(parts[3]));
+      if (!p) return sendJson(res, 404, { error: 'not_found' });
+      const body = await readBody(req).catch(() => ({}));
+      const title = String(body.title || '').trim().slice(0, 70);
+      if (!title) return sendJson(res, 422, { error: 'bad_title' });
+      p.title = title;
+      if (body.author) p.author = String(body.author).trim().slice(0, 40);
+      save();
+      return sendJson(res, 200, { ok: true, id: p.id, title: p.title, author: p.author });
+    }
     if (req.method === 'POST' && parts.length === 5 && parts[1] === 'admin' && parts[2] === 'packs' && parts[4] === 'pin') {
       const p = db.packs.find(x => x.id === decodeURIComponent(parts[3]));
       if (!p) return sendJson(res, 404, { error: 'not_found' });
