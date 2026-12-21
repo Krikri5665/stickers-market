@@ -34,6 +34,12 @@
   .pack a{color:#c4b5fd}
   .shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
   .lock{font-size:34px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px 0}
+  .card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:14px}
+  .card b{font-size:26px;display:block}.card span{color:#b7aedd;font-size:13px}
+  .pinbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .pinbtns button{padding:7px 12px;font-size:13px;background:rgba(255,255,255,.1)}
+  .pinbtns button.on{background:linear-gradient(135deg,#7c3aed,#db2777)}
 </style>
 </head>
 <body>
@@ -49,7 +55,7 @@
     </div>
     <p class="muted" id="msg" style="margin:10px 2px 0"></p>
   </div>
-  <div id="list" style="margin-top:16px"></div>
+  <div id="cards"></div><div id="list"></div>
 </div>
 <script>
 var keyInput=document.getElementById('key');
@@ -69,7 +75,14 @@ async function load(){
     }
     var data=await r.json();
     localStorage.setItem('sm-admin-key',keyInput.value.trim());
-    document.getElementById('stats').textContent='Паків: '+data.packs.length+' · Користувачів: '+data.users+' · Оцінок: '+data.ratings+' · новіші зверху';
+    document.getElementById('stats').textContent='Статистика сайту · паки новіші зверху';
+    var clicks=data.packs.reduce(function(a,p){return a+(p.clicks||0);},0);
+    var animated=data.packs.filter(function(p){return p.animated;}).length;
+    document.getElementById('cards').innerHTML='<div class="cards">'
+      +[['Паків',data.packs.length],['Користувачів',data.users],['Оцінок',data.ratings],
+        ['Переходів у Telegram',clicks],['Анімованих',animated]]
+        .map(function(c){return '<div class="card"><b>'+c[1]+'</b><span>'+c[0]+'</span></div>';}).join('')
+      +'</div>';
     msg.textContent='Доступ відкрито ✅';
     document.getElementById('list').innerHTML=data.packs.map(function(p){
       return '<div class="pack">'+(p.logo?'<img src="'+esc(p.logo)+'" alt="">':'')
@@ -78,9 +91,22 @@ async function load(){
       +' · '+esc(p.count)+' шт · автор '+esc(p.author)+' · тема '+esc(p.theme)
       +' · оцінка '+(p.rating&&p.rating.votes?p.rating.average+' ('+p.rating.votes+')':'немає')
       +' · переходів '+esc(p.clicks||0)+'<br>'+esc((p.createdAt||'').slice(0,16).replace('T',' '))
-      +' · <a href="'+esc(p.url)+'" target="_blank" rel="noopener">Telegram</a></div></div>'
+      +' · <a href="'+esc(p.url)+'" target="_blank" rel="noopener">Telegram</a>'
+      +'<div class="pinbtns"><span class="muted">У пошуку:</span>'
+      +'<button data-pin="1" data-id="'+esc(p.id)+'" class="'+(p.pinned===1?'on':'')+'">⬆ Нагорі</button>'
+      +'<button data-pin="0" data-id="'+esc(p.id)+'" class="'+(!p.pinned?'on':'')+'">Звичайно</button>'
+      +'<button data-pin="-1" data-id="'+esc(p.id)+'" class="'+(p.pinned===-1?'on':'')+'">⬇ Внизу</button></div>'
+      +'</div></div>'
       +'<button class="del" data-del="'+esc(p.id)+'">Видалити</button></div>';
     }).join('')||'<p class="muted">Паків немає.</p>';
+    document.querySelectorAll('[data-pin]').forEach(function(b){
+      b.onclick=async function(){
+        var r=await fetch('/api/admin/packs/'+encodeURIComponent(b.getAttribute('data-id'))+'/pin',
+          {method:'POST',headers:Object.assign({'content-type':'application/json'},headers()),
+           body:JSON.stringify({pinned:Number(b.getAttribute('data-pin'))})});
+        if(r.ok)load();else alert('Не вдалося змінити позицію.');
+      };
+    });
     document.querySelectorAll('[data-del]').forEach(function(b){
       b.onclick=async function(){
         if(!confirm('Видалити пак «'+b.getAttribute('data-del')+'» назавжди?'))return;
