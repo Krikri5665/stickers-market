@@ -18,6 +18,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+const ADMIN_KEY = process.env.ADMIN_KEY || '';
 let remoteSaveTimer = null;
 let remoteSaveInFlight = false;
 let remoteSavePending = false;
@@ -202,6 +203,26 @@ async function api(req, res, url) {
 
   if (req.method === 'GET' && url.pathname === '/api/health') {
     return sendJson(res, 200, { ok: true, telegramConfigured: !!TOKEN, persistent: !!(SUPABASE_URL && SUPABASE_KEY), packs: db.packs.length });
+  }
+  if (url.pathname.startsWith('/api/admin/')) {
+    if (!ADMIN_KEY || req.headers['x-admin-key'] !== ADMIN_KEY)
+      return sendJson(res, 403, { error: 'admin_forbidden' });
+    if (req.method === 'GET' && url.pathname === '/api/admin/packs') {
+      const packs = db.packs.slice()
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+        .map(p => ({ ...publicPack(p, null), ownerDevice: p.ownerDevice || null }));
+      return sendJson(res, 200, { packs, users: Object.keys(db.users || {}).length,
+        ratings: (db.ratings || []).length });
+    }
+    if (req.method === 'DELETE' && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'packs') {
+      const i = db.packs.findIndex(x => x.id === decodeURIComponent(parts[3]));
+      if (i < 0) return sendJson(res, 404, { error: 'not_found' });
+      const removed = db.packs.splice(i, 1)[0];
+      db.ratings = (db.ratings || []).filter(r => r.packId !== removed.id);
+      save();
+      return sendJson(res, 200, { ok: true, removed: removed.id });
+    }
+    return sendJson(res, 404, { error: 'not_found' });
   }
   if (req.method === 'GET' && url.pathname === '/api/themes') {
     return sendJson(res, 200, { themes: core.CATALOG_THEMES.map(({id, uk, en}) => ({id, uk, en})) });
