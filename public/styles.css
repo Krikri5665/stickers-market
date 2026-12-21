@@ -256,7 +256,7 @@ h2 .bar{width:26px;height:6px;border-radius:3px;background:var(--grad);flex:0 0 
 .empty-add-btn:active{transform:scale(.98)}
 
 /* ---------- Найкраще ---------- */
-.best-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.best-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .best-card{background:var(--panel);border:1.5px solid var(--line);border-radius:19px;padding:17px 14px 15px;
   cursor:pointer;text-align:center;font:inherit;color:var(--ink);backdrop-filter:blur(8px);
   transition:border-color .15s}
@@ -796,3 +796,7 @@ textarea.add-input{height:auto;min-height:74px;padding:13px 15px;resize:vertical
 .author-link{color:var(--accent,#7c3aed);font-weight:800;text-decoration:none}
 
 .pack-logo img.fill,.top-logo.fill{object-fit:cover;padding:0}
+
+.best-card{min-width:0;overflow:hidden}
+.best-card .badges{flex-wrap:wrap}
+html,body{overflow-x:hidden}
