@@ -179,19 +179,26 @@ async function fetchPackFromTelegram(parsed) {
     const e = new Error('type_mismatch'); e.code = 'type_mismatch'; throw e;
   }
   const safe = parsed.shortName.replace(/[^A-Za-z0-9_-]/g, '_');
-  let logo = null;
-  if (set.thumbnail && set.thumbnail.file_id) logo = await downloadTgFile(set.thumbnail.file_id, safe + '-logo');
+  // Examples: first stickers that render as a static image. Animated/video
+  // stickers need Telegram's static thumbnail; without one they are skipped.
   const examples = [];
-  for (let i = 0; i < Math.min(3, set.stickers.length); i++) {
-    const st = set.stickers[i];
-    // Animated (.tgs) and video (.webm) stickers do not render in a browser
-    // <img>; Telegram provides a static webp thumbnail for them.
-    const srcId = (st.is_animated || st.is_video) && st.thumbnail && st.thumbnail.file_id
-      ? st.thumbnail.file_id : st.file_id;
-    const file = await downloadTgFile(srcId, `${safe}-${i + 1}`);
+  for (const st of set.stickers) {
+    if (examples.length >= 3) break;
+    let srcId = null;
+    if (st.is_animated || st.is_video) {
+      if (st.thumbnail && st.thumbnail.file_id) srcId = st.thumbnail.file_id;
+      else continue;
+    } else srcId = st.file_id;
+    const file = await downloadTgFile(srcId, `${safe}-${examples.length + 1}`);
+    if (/\.(tgs|webm)$/i.test(file)) continue;
     examples.push({ file, emoji: st.emoji || '' });
-    if (!logo) logo = file;
   }
+  let logo = null;
+  if (set.thumbnail && set.thumbnail.file_id) {
+    const f = await downloadTgFile(set.thumbnail.file_id, safe + '-logo');
+    if (!/\.(tgs|webm)$/i.test(f)) logo = f;
+  }
+  if (!logo && examples.length) logo = examples[0].file;
   const animated = set.stickers.some(st => st.is_animated || st.is_video);
   return { title: set.title, count: set.stickers.length, logo, examples, animated };
 }
