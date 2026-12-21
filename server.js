@@ -222,6 +222,14 @@ async function api(req, res, url) {
       save();
       return sendJson(res, 200, { ok: true, removed: removed.id });
     }
+    if (req.method === 'POST' && parts.length === 5 && parts[1] === 'admin' && parts[2] === 'packs' && parts[4] === 'pin') {
+      const p = db.packs.find(x => x.id === decodeURIComponent(parts[3]));
+      if (!p) return sendJson(res, 404, { error: 'not_found' });
+      const body = await readBody(req).catch(() => ({}));
+      p.pinned = [1, 0, -1].includes(body.pinned) ? body.pinned : 0;
+      save();
+      return sendJson(res, 200, { ok: true, id: p.id, pinned: p.pinned });
+    }
     return sendJson(res, 404, { error: 'not_found' });
   }
   if (req.method === 'GET' && url.pathname === '/api/themes') {
@@ -236,7 +244,7 @@ async function api(req, res, url) {
     let out = list.map(p => publicPack(p, device));
     if (q) {
       out = out.map(p => ({ p, s: core.searchScore(p, q) })).filter(x => x.s > 0)
-        .sort((a, b) => b.s - a.s || core.compareBest(a.p, b.p)).map(x => x.p);
+        .sort((a, b) => (b.p.pinned || 0) - (a.p.pinned || 0) || b.s - a.s || core.compareBest(a.p, b.p)).map(x => x.p);
     } else {
       out.sort(core.compareBest);
     }
