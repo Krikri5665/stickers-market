@@ -845,8 +845,16 @@ document.getElementById("searchForm").addEventListener("submit", function(e){
   renderSearch();
   searchInput.blur();
 });
+var searchDebounce = null;
 searchInput.addEventListener("input", function(){
   clearSearchBtn.hidden = !searchInput.value;
+  clearTimeout(searchDebounce);
+  if (normalizeText(searchInput.value).length >= 2){
+    searchDebounce = setTimeout(function(){
+      submittedQuery = searchInput.value;
+      renderSearch();
+    }, 350);
+  }
   /* Текст повністю стерли — пропозиції одразу зникають */
   if (!normalizeText(searchInput.value) && submittedQuery){
     submittedQuery = "";
