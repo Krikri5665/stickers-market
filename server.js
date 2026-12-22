@@ -208,7 +208,7 @@ async function fetchPackFromTelegram(parsed) {
 function cleanPackTitle(name) {
   return String(name || '').normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s*[@➜].*$/, '')
+    .replace(/\s*[@➜].*$/, '').replace(/\s+by\s+\S+.*$/i, '')
     .replace(/[^A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9' -]+/g, ' ')
     .replace(/\s+/g, ' ').trim();
 }
@@ -228,7 +228,7 @@ async function translateText(text, from, to) {
   if (!q || from === to) return q;
   const key = from + '>' + to + ':' + q.toLowerCase();
   if (translateCache.has(key)) return translateCache.get(key);
-  try {
+  for (let attempt = 0; attempt < 3; attempt++) try {
     const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + from
       + '&tl=' + to + '&dt=t&q=' + encodeURIComponent(q);
     const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
@@ -238,7 +238,8 @@ async function translateText(text, from, to) {
     out = cleanPackTitle(out);
     translateCache.set(key, out);
     return out;
-  } catch (e) { return q; }
+  } catch (e) { await new Promise(r => setTimeout(r, 700 * (attempt + 1))); }
+  return q;
 }
 function detectLang(text) {
   return /[а-яёіїєґ]/i.test(text) ? 'uk' : 'en';
@@ -270,10 +271,10 @@ async function enrichPackTitles(p) {
   for (const w of [uk, en, base].join(' ').toLowerCase().split(/[^a-zа-яёіїєґ0-9]+/i))
     if (w.length > 2) tagSet.add(w);
   p.tags = [...tagSet].slice(0, 40);
-  p.titlesEnriched = 2;
+  p.titlesEnriched = 3;
 }
 async function enrichAllPackTitles() {
-  const queue = (db.packs || []).filter(p => p.titlesEnriched !== 2 || (LANGUAGE_OVERRIDES[p.shortName] && p.language !== LANGUAGE_OVERRIDES[p.shortName]));
+  const queue = (db.packs || []).filter(p => p.titlesEnriched !== 3 || (LANGUAGE_OVERRIDES[p.shortName] && p.language !== LANGUAGE_OVERRIDES[p.shortName]));
   console.log('title enrich queue', queue.length);
   let done = 0;
   async function worker() {
