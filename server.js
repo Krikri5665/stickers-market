@@ -356,7 +356,7 @@ async function api(req, res, url) {
     let out = list.map(p => publicPack(p, device));
     if (q) {
       out = out.map(p => ({ p, s: core.searchScore(p, q) })).filter(x => x.s > 0)
-        .sort((a, b) => (b.p.pinned || 0) - (a.p.pinned || 0) || b.s - a.s || core.compareBest(a.p, b.p)).map(x => x.p);
+        .sort((a, b) => (b.p.pinned || 0) - (a.p.pinned || 0) || b.s - a.s || core.compareBest(a.p, b.p)).slice(0, 80).map(x => x.p);
     } else {
       out.sort(core.compareBest);
     }
