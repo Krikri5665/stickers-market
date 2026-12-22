@@ -67,7 +67,7 @@ function mapPack(p){
     tags:p.tags || [],
     rating:p.rating || {average:0, votes:0, fiveStars:0},
     myRating:p.myRating || 0,
-    clicks:p.clicks || 0,
+    clicks:p.clicks || 0, pop:p.pop || 0, pinned:p.pinned || 0,
     createdAt:p.createdAt ? Date.parse(p.createdAt) || 0 : 0
   };
 }
@@ -793,6 +793,8 @@ function packScore(p){
   return (r.votes * r.average + 2 * 3.5) / (r.votes + 2);
 }
 function compareByScore(a, b){
+  if ((b.pinned||0) !== (a.pinned||0)) return (b.pinned||0) - (a.pinned||0);
+  if ((b.pop||0) !== (a.pop||0)) return (b.pop||0) - (a.pop||0);
   var sa = packScore(a), sb = packScore(b);
   if (sb !== sa) return sb - sa;
   var ra = ratingOf(a), rb = ratingOf(b);
