@@ -169,7 +169,7 @@ var STRINGS = {
     sticker:"Стікер", emojiOne:"Емодзі",
     enlargeAria:"{word} {n} — збільшити", tileAlt:"{word} {n} з пака «{name}»",
     emojiOfSticker:"Emoji цього стікера:",
-    searchEmpty:"Нічого не знайдено", searchEmptyFor:"Нічого не знайдено за назвою «{q}»",
+    searchEmpty:"Нічого не знайдено", searching:"Зачекайте, шукаємо…", searchEmptyFor:"Нічого не знайдено за назвою «{q}»",
     catalogEmptyTitle:"У цій темі поки немає паків",
     catalogEmptyNote:"У темі «{theme}» ще немає справжніх паків цією мовою. Додай перший — він одразу зʼявиться тут.",
     catalogEmptyBtn:"Додати пак",
@@ -289,7 +289,7 @@ var STRINGS = {
     sticker:"Sticker", emojiOne:"Emoji",
     enlargeAria:"{word} {n} — enlarge", tileAlt:"{word} {n} from the “{name}” pack",
     emojiOfSticker:"Emoji for this sticker:",
-    searchEmpty:"Nothing found", searchEmptyFor:"Nothing found for “{q}”",
+    searchEmpty:"Nothing found", searching:"Wait, searching…", searchEmptyFor:"Nothing found for “{q}”",
     catalogEmptyTitle:"No packs in this theme yet",
     catalogEmptyNote:"No real packs in the “{theme}” theme in this language yet. Add the first one — it will appear here right away.",
     catalogEmptyBtn:"Add a pack",
@@ -813,6 +813,7 @@ function renderSearch(){
     return;
   }
   var seq = ++searchSeq;
+  searchResults.innerHTML = '<div class="search-loading"><svg class="search-loading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><span>' + t("searching") + '</span></div>';
   /* Справжній пошук на сервері: назва, теги, опис, тема, автор,
      трансліт і помилки; точний збіг першим, далі за глобальною оцінкою */
   api("/api/packs?lang=" + currentLang + "&q=" + encodeURIComponent(submittedQuery.trim()))

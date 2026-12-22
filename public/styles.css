@@ -804,3 +804,7 @@ html,body{overflow-x:hidden}
 .title-marquee{display:block;overflow:hidden;white-space:nowrap;max-width:100%}
 .title-marquee-track{display:inline-flex;gap:2.5em;white-space:nowrap;animation:title-scroll 9s linear infinite}
 @keyframes title-scroll{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 1.25em))}}
+
+.search-loading{display:flex;align-items:center;justify-content:center;gap:10px;padding:34px 10px;color:var(--muted);font-size:16px;font-weight:700}
+.search-loading-icon{width:26px;height:26px;animation:searchPulse 1s ease-in-out infinite}
+@keyframes searchPulse{0%,100%{transform:scale(1) rotate(0deg);opacity:.55}50%{transform:scale(1.18) rotate(-8deg);opacity:1}}
