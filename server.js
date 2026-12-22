@@ -203,6 +203,80 @@ async function fetchPackFromTelegram(parsed) {
   return { title: set.title, count: set.stickers.length, logo, examples, animated };
 }
 
+// ---------- auto titles / translation / search tags ----------
+function cleanPackTitle(name) {
+  return String(name || '').normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s*[@➜].*$/, '')
+    .replace(/[^A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9' -]+/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+function titleFromShortName(shortName, theme) {
+  const stop = new Set(['by','bot','xana','xanaa','moji','emoji','emodzi','tg','ua','pack','stickers','sticker']);
+  const words = String(shortName || '').replace(/([a-z])([A-Z])/g, '$1 $2')
+    .split(/[^A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9]+/)
+    .filter(w => w.length > 2 && !stop.has(w.toLowerCase()));
+  if (words.length) return words.slice(0, 3).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+  const themes = { anime:'Аніме', military:'Військові', ukrainian:'Українські', communication:'Спілкування',
+    hobby:'Хоббі', travel:'Подорожі', food:'Їжа', sport:'Спорт', love:'Любов', realistic:'Реалістичні' };
+  return themes[theme] || 'Стікери';
+}
+const translateCache = new Map();
+async function translateText(text, from, to) {
+  const q = cleanPackTitle(text);
+  if (!q || from === to) return q;
+  const key = from + '>' + to + ':' + q.toLowerCase();
+  if (translateCache.has(key)) return translateCache.get(key);
+  try {
+    const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + from
+      + '&tl=' + to + '&dt=t&q=' + encodeURIComponent(q);
+    const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    const j = await r.json().catch(() => null);
+    let out = j && Array.isArray(j[0]) ? j[0].map(x => x && x[0]).filter(Boolean).join('') : null;
+    if (!out) out = q;
+    out = cleanPackTitle(out);
+    translateCache.set(key, out);
+    return out;
+  } catch (e) { return q; }
+}
+function detectLang(text) {
+  return /[а-яёіїєґ]/i.test(text) ? 'uk' : 'en';
+}
+async function enrichPackTitles(p) {
+  let base = cleanPackTitle(p.tgTitle || p.title);
+  if (base.replace(/[^A-Za-zА-Яа-яЁёІіЇїЄєҐґ]/g, '').length < 3) base = titleFromShortName(p.shortName, p.theme);
+  if (!base) return;
+  const src = detectLang(base);
+  const uk = src === 'uk' ? base : await translateText(base, 'en', 'uk');
+  const en = src === 'en' ? base : await translateText(base, 'uk', 'en');
+  p.title = uk || base;
+  p.titleEn = en || base;
+  p.tgTitle = p.tgTitle || base;
+  const tagSet = new Set(core.generateTags({
+    title: [base, uk, en].join(' '), theme: p.theme, type: p.type,
+    language: p.language, desc: p.desc || '',
+  }));
+  for (const w of [uk, en, base].join(' ').toLowerCase().split(/[^a-zа-яёіїєґ0-9]+/i))
+    if (w.length > 2) tagSet.add(w);
+  p.tags = [...tagSet].slice(0, 40);
+  p.titlesEnriched = true;
+}
+async function enrichAllPackTitles() {
+  const queue = (db.packs || []).filter(p => !p.titlesEnriched);
+  console.log('title enrich queue', queue.length);
+  let done = 0;
+  async function worker() {
+    while (queue.length) {
+      const p = queue.shift();
+      try { await enrichPackTitles(p); } catch (e) { console.error('enrich failed', p.shortName, e.message); }
+      if (++done % 25 === 0) { save(); console.log('title enrich progress', done); }
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
+  save();
+  console.log('title enrich done', done);
+}
+
 // ---------- API ----------
 async function api(req, res, url) {
   const device = deviceOf(req);
@@ -307,6 +381,7 @@ async function api(req, res, url) {
       tags: core.generateTags({ title: (formName || fetched.title) + ' ' + fetched.title, theme: body.theme, type: v.parsed.type, language: body.language, desc: body.desc }),
       ownerDevice: device, clicks: 0, createdAt: new Date().toISOString(),
     };
+    try { await enrichPackTitles(pack); } catch (e) {}
     db.packs.push(pack); save();
     return sendJson(res, 201, { pack: publicPack(pack, device) });
   }
@@ -463,6 +538,7 @@ if (require.main === module) {
     console.log(`STICKERS MARKET: http://localhost:${PORT} (telegram ${TOKEN ? 'configured' : 'NOT configured'})`);
     await remoteLoad();
     repairAnimatedPacks();
+    enrichAllPackTitles();
   });
 }
 module.exports = { server };
