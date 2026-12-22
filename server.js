@@ -239,6 +239,13 @@ async function translateText(text, from, to) {
     translateCache.set(key, out);
     return out;
   } catch (e) { await new Promise(r => setTimeout(r, 700 * (attempt + 1))); }
+  try {
+    const r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(q)
+      + '&langpair=' + from + '|' + to, { signal: AbortSignal.timeout(12000) });
+    const j = await r.json().catch(() => null);
+    const out = j && j.responseData && j.responseData.translatedText;
+    if (out && !/MYMEMORY WARNING|INVALID/i.test(out)) return cleanPackTitle(out);
+  } catch (e) {}
   return q;
 }
 function detectLang(text) {
@@ -254,7 +261,7 @@ const TITLE_OVERRIDES = Object.assign({"bachelor_26_ua": ["Холостяк 2026
 async function enrichPackTitles(p) {
   if (LANGUAGE_OVERRIDES[p.shortName]) p.language = LANGUAGE_OVERRIDES[p.shortName];
   else if (/канал/.test(p.desc || '') && p.language === 'uk') p.language = 'none';
-  let base = cleanPackTitle(p.tgTitle || p.title);
+  let base = cleanPackTitle(p.formTitle || p.tgTitle || p.title);
   if (base.replace(/[^A-Za-zА-Яа-яЁёІіЇїЄєҐґ]/g, '').length < 3) base = titleFromShortName(p.shortName, p.theme);
   if (!base) return;
   const src = detectLang(base);
@@ -384,7 +391,7 @@ async function api(req, res, url) {
     const nick = (fetched.title.match(/@[A-Za-z0-9_]{3,32}/) || [])[0];
     const pack = {
       id: v.parsed.shortName, shortName: v.parsed.shortName,
-      title: formName || fetched.title, tgTitle: fetched.title,
+      title: formName || fetched.title, tgTitle: fetched.title, formTitle: formName || '',
       type: v.parsed.type, theme: body.theme, language: body.language,
       author: nick || user.name || 'Користувач', price: 0, url: v.parsed.url,
       desc: String(body.desc || '').trim().slice(0, 160), descEn: String(body.desc || '').trim().slice(0, 160),
