@@ -49,7 +49,7 @@ function seed() {
 }
 let db;
 try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
-catch { db = seed(); save(); }
+catch { db = seed(); }
 // Migration for DBs created before desc/titleEn existed (e.g. live Render).
 for (const p of db.packs || []) {
   if (p.id === 'bachelor_26_ua') {
@@ -88,12 +88,12 @@ async function remoteLoad() {
       return true;
     }
     console.log('supabase empty, seeding remote from local db');
-    await remoteSaveNow();
+    await remoteSaveNow(true);
     return false;
   } catch (e) { console.error('supabase load failed', e.message); return false; }
 }
-async function remoteSaveNow() {
-  if (!SUPABASE_URL || !SUPABASE_KEY) return;
+async function remoteSaveNow(force) {
+  if ((!remoteReady && !force) || !SUPABASE_URL || !SUPABASE_KEY) return;
   if (remoteSaveInFlight) { remoteSavePending = true; return; }
   remoteSaveInFlight = true;
   try {
@@ -107,8 +107,9 @@ async function remoteSaveNow() {
   remoteSaveInFlight = false;
   if (remoteSavePending) { remoteSavePending = false; queueRemoteSave(); }
 }
+let remoteReady = false;
 function queueRemoteSave() {
-  if (!SUPABASE_URL || !SUPABASE_KEY) return;
+  if (!remoteReady || !SUPABASE_URL || !SUPABASE_KEY) return;
   clearTimeout(remoteSaveTimer);
   remoteSaveTimer = setTimeout(remoteSaveNow, 800);
 }
@@ -242,7 +243,13 @@ async function translateText(text, from, to) {
 function detectLang(text) {
   return /[а-яёіїєґ]/i.test(text) ? 'uk' : 'en';
 }
+const LANGUAGE_OVERRIDES = {
+  DeepStateUAemoji:'none', IconsInTg:'none', MilitaryDeepStateUA:'none', wfcspins:'none',
+  UKRZALZNICYAByKrikri56:'uk', Blyskavka:'uk', ukraina_novosti:'none', kikoriki_2d:'none',
+  Blyskavka_8march:'uk', TextAnimated:'en',
+};
 async function enrichPackTitles(p) {
+  if (LANGUAGE_OVERRIDES[p.shortName]) p.language = LANGUAGE_OVERRIDES[p.shortName];
   let base = cleanPackTitle(p.tgTitle || p.title);
   if (base.replace(/[^A-Za-zА-Яа-яЁёІіЇїЄєҐґ]/g, '').length < 3) base = titleFromShortName(p.shortName, p.theme);
   if (!base) return;
@@ -262,7 +269,7 @@ async function enrichPackTitles(p) {
   p.titlesEnriched = true;
 }
 async function enrichAllPackTitles() {
-  const queue = (db.packs || []).filter(p => !p.titlesEnriched);
+  const queue = (db.packs || []).filter(p => !p.titlesEnriched || (LANGUAGE_OVERRIDES[p.shortName] && p.language !== LANGUAGE_OVERRIDES[p.shortName]));
   console.log('title enrich queue', queue.length);
   let done = 0;
   async function worker() {
@@ -537,6 +544,7 @@ if (require.main === module) {
   server.listen(PORT, async () => {
     console.log(`STICKERS MARKET: http://localhost:${PORT} (telegram ${TOKEN ? 'configured' : 'NOT configured'})`);
     await remoteLoad();
+    remoteReady = true;
     repairAnimatedPacks();
     enrichAllPackTitles();
   });
