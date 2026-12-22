@@ -800,3 +800,7 @@ textarea.add-input{height:auto;min-height:74px;padding:13px 15px;resize:vertical
 .best-card{min-width:0;overflow:hidden}
 .best-card .badges{flex-wrap:wrap}
 html,body{overflow-x:hidden}
+
+.title-marquee{display:block;overflow:hidden;white-space:nowrap;max-width:100%}
+.title-marquee-track{display:inline-flex;gap:2.5em;white-space:nowrap;animation:title-scroll 9s linear infinite}
+@keyframes title-scroll{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 1.25em))}}

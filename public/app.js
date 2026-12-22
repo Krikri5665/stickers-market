@@ -478,6 +478,11 @@ function langMatches(p){
 function visiblePacks(){ return PACKS.filter(langMatches); }
 
 function packName(p){ return currentLang === "en" && p.nameEn ? p.nameEn : p.name; }
+function cleanTitle(name){ return String(name||"").replace(/\s*[@➜].*$/,"").replace(/\s+/g," ").trim(); }
+function shortPackName(p){ var w=cleanTitle(packName(p)).split(" ").filter(Boolean); return w.slice(0,2).join(" ") || packName(p); }
+function packTitleHTML(p){ var full=cleanTitle(packName(p)); var words=full.split(" ").filter(Boolean);
+  if(words.length<=2) return escHTML(full);
+  return '<span class="title-marquee"><span class="title-marquee-track"><span>'+escHTML(full)+'</span><span aria-hidden="true">'+escHTML(full)+'</span></span></span>'; }
 function packDesc(p){ return currentLang === "en" && p.descEn ? p.descEn : p.desc; }
 function themeName(th){ return currentLang === "en" && th.nameEn ? th.nameEn : th.name; }
 function typeLabel(p){ return p.type === "емодзі" ? t("emoji") : t("stickers"); }
@@ -519,7 +524,7 @@ function packInfoHTML(rows){
 var CHEVRON = '<span class="pack-arrow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span>';
 function packRow(p){
   var b = el('<button class="pack-row" type="button">' + logoHTML(p)
-    + '<span class="pack-main"><span class="pack-name">'+escHTML(packName(p))+'</span>'
+    + '<span class="pack-main"><span class="pack-name">'+escHTML(shortPackName(p))+'</span>'
     + (packDesc(p) ? '<div class="pack-sub">'+escHTML(packDesc(p))+'</div>' : '')
     + badgesHTML(p) + '</span>' + CHEVRON + '</button>');
   b.addEventListener("click", function(){ openPack(p); });
@@ -565,7 +570,7 @@ function renderTop(){
       + ' · ' + t("tapOpen");
     var card = el('<button class="top-card" type="button" style="'+bg+'"><div class="art">'+art+'</div>'
       + '<div class="meta"><span class="rank">'+t("top")+' · №'+(idx+1)+'</span>'
-      + '<div class="name">'+escHTML(packName(p))+'</div>'
+      + '<div class="name">'+escHTML(shortPackName(p))+'</div>'
       + '<div class="sub">'+escHTML(sub)+'</div></div></button>');
     card.addEventListener("click", function(){ openPack(p); });
     strip.appendChild(card);
@@ -617,7 +622,7 @@ function renderBest(){
     var r = ratingOf(p);
     var c = el('<button class="best-card shuffle-anim" type="button">'
       + logoHTML(p)
-      + '<div class="pack-name">'+escHTML(packName(p))+'</div>' + badgesHTML(p)
+      + '<div class="pack-name">'+escHTML(shortPackName(p))+'</div>' + badgesHTML(p)
       + '<div class="best-rating">'
       + (r.votes
           ? '<span class="star-ic">★</span> ' + r.average.toFixed(1)
@@ -651,7 +656,7 @@ var submittedQuery = "";
 function searchRow(p){
   var r = ratingOf(p);
   var b = el('<button class="pack-row" type="button">' + logoHTML(p)
-    + '<span class="pack-main"><span class="pack-name">' + escHTML(packName(p)) + '</span>'
+    + '<span class="pack-main"><span class="pack-name">' + escHTML(shortPackName(p)) + '</span>'
     + '<div class="badges"><span class="badge type">'
     + typeLabel(p) + '</span>'
     + (p.count ? '<span class="badge">' + tf("countInPack",{n:p.count}) + '</span>' : '')
@@ -1102,7 +1107,7 @@ function showPack(p){
     +     ' aria-label="' + escHTML(t("reportAria")) + '">' + FLAG_ICON + t("reportBtn") + '</button>'
     + '</div>'
     + '<div class="pack-head"><div class="pack-head-main">'
-    +   '<h2 class="pack-title">' + escHTML(packName(p)) + '</h2>'
+    +   '<h2 class="pack-title">' + packTitleHTML(p) + '</h2>'
     +   packInfoHTML(topRows)
     + '</div>' + logo + '</div>'
     + '<div class="examples"><div class="sec-head"><h2><span class="bar"></span>'
@@ -1967,7 +1972,7 @@ function renderProfile(){
   own.forEach(function(p){
     var r = ratingOf(p);
     var row = el('<button class="pack-row" type="button">' + logoHTML(p)
-      + '<span class="pack-main"><span class="pack-name">' + escHTML(packName(p)) + '</span>'
+      + '<span class="pack-main"><span class="pack-name">' + escHTML(shortPackName(p)) + '</span>'
       + (packDesc(p) ? '<div class="pack-sub">' + escHTML(packDesc(p)) + '</div>' : '')
       + badgesHTML(p)
       + '<div class="badges"><span class="pack-rating">'
