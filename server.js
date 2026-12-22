@@ -353,12 +353,13 @@ async function api(req, res, url) {
     const q = url.searchParams.get('q') || '';
     let list = lang === 'all' ? db.packs.slice() : db.packs.filter(p => core.langMatches(p, lang));
     if (theme) list = list.filter(p => p.theme === theme);
-    let out = list.map(p => publicPack(p, device));
+    let out;
     if (q) {
-      out = out.map(p => ({ p, s: core.searchScore(p, q) })).filter(x => x.s > 0)
-        .sort((a, b) => (b.p.pinned || 0) - (a.p.pinned || 0) || b.s - a.s || core.compareBest(a.p, b.p)).slice(0, 80).map(x => x.p);
+      out = list.map(p => ({ p, s: core.searchScore(p, q) })).filter(x => x.s > 0)
+        .sort((a, b) => (b.p.pinned || 0) - (a.p.pinned || 0) || b.s - a.s || (b.p.clicks || 0) - (a.p.clicks || 0))
+        .slice(0, 80).map(x => publicPack(x.p, device));
     } else {
-      out.sort(core.compareBest);
+      out = list.map(p => publicPack(p, device)).sort(core.compareBest);
     }
     return sendJson(res, 200, { packs: out });
   }
