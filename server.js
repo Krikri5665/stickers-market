@@ -377,11 +377,32 @@ async function api(req, res, url) {
 }
 
 // ---------- static ----------
-function serveStatic(req, res, url) {
+const mediaRepairInFlight = new Map();
+async function ensureMedia(name) {
+  const filePath = path.join(MEDIA_DIR, name);
+  if (fs.existsSync(filePath) || !TOKEN) return filePath;
+  const pack = (db.packs || []).find(p => p.shortName &&
+    [p.logo, ...(p.examples || []).map(e => e.file)]
+      .some(f => f && path.basename(f) === name));
+  if (!pack) return filePath;
+  if (!mediaRepairInFlight.has(pack.shortName)) {
+    mediaRepairInFlight.set(pack.shortName, (async () => {
+      const fresh = await fetchPackFromTelegram(
+        { shortName: pack.shortName, type: pack.type === 'emoji' ? 'emoji' : 'stickers' });
+      pack.logo = fresh.logo; pack.examples = fresh.examples;
+      pack.count = fresh.count; pack.animated = !!fresh.animated;
+      save();
+    })().catch(e => console.error('media repair failed', pack.shortName, e.message))
+      .finally(() => mediaRepairInFlight.delete(pack.shortName)));
+  }
+  await mediaRepairInFlight.get(pack.shortName);
+  return filePath;
+}
+async function serveStatic(req, res, url) {
   let filePath;
   if (url.pathname.startsWith('/media/')) {
     const name = path.basename(decodeURIComponent(url.pathname));
-    filePath = path.join(MEDIA_DIR, name);
+    filePath = await ensureMedia(name);
   } else {
     const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
     filePath = path.join(PUBLIC_DIR, rel);
@@ -410,23 +431,32 @@ const server = http.createServer((req, res) => {
 // browser cannot show; refetch their logo/examples once at startup.
 async function repairAnimatedPacks() {
   if (!TOKEN) return;
-  for (const p of db.packs || []) {
+  const queue = (db.packs || []).filter(p => {
     const missingMedia = [p.logo, ...(p.examples || []).map(e => e.file)]
       .some(f => f && f.startsWith('/media/')
         && !fs.existsSync(path.join(MEDIA_DIR, path.basename(f))));
     const bad = /\.(tgs|webm)$/i.test(p.logo || '')
       || (p.examples || []).some(e => /\.(tgs|webm)$/i.test(e.file || ''))
       || p.animated === undefined || missingMedia;
-    if (!bad || !p.shortName) continue;
-    try {
-      const fresh = await fetchPackFromTelegram(
-        { shortName: p.shortName, type: p.type === 'emoji' ? 'emoji' : 'stickers' });
-      p.logo = fresh.logo; p.examples = fresh.examples; p.count = fresh.count;
-      p.animated = !!fresh.animated;
-      save();
-      console.log('repaired previews for', p.shortName);
-    } catch (e) { console.error('preview repair failed', p.shortName, e.message); }
+    return bad && p.shortName;
+  });
+  console.log('preview repair queue', queue.length);
+  let done = 0;
+  async function worker() {
+    while (queue.length) {
+      const p = queue.shift();
+      try {
+        const fresh = await fetchPackFromTelegram(
+          { shortName: p.shortName, type: p.type === 'emoji' ? 'emoji' : 'stickers' });
+        p.logo = fresh.logo; p.examples = fresh.examples; p.count = fresh.count;
+        p.animated = !!fresh.animated;
+        if (++done % 25 === 0) { save(); console.log('preview repair progress', done); }
+      } catch (e) { console.error('preview repair failed', p.shortName, e.message); }
+    }
   }
+  await Promise.all(Array.from({ length: 8 }, worker));
+  save();
+  console.log('preview repair done', done);
 }
 if (require.main === module) {
   server.listen(PORT, async () => {
