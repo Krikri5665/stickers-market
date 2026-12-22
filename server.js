@@ -248,8 +248,11 @@ const LANGUAGE_OVERRIDES = {
   UKRZALZNICYAByKrikri56:'uk', Blyskavka:'uk', ukraina_novosti:'none', kikoriki_2d:'none',
   Blyskavka_8march:'uk', TextAnimated:'en',
 };
+Object.assign(LANGUAGE_OVERRIDES, {"the_creepy_cat_2_by_UAStickerbot": "en", "StinkyLove": "en", "WackyLetters": "en", "tiny_bunny_vk": "ru", "abc1204_by_TgEmojiBot": "uk", "adaptive4_by_TgEmojiBot": "ru", "autumn4_by_TgEmojiBot": "en", "blackangelic_by_TgEmojiBot": "en", "cats_by_EmojiStikBot": "en", "girlvibe_by_TgEmojiBot": "en", "loveosd_by_TgEmojiBot": "ru", "luxlux_by_TgEmojiBot": "en", "mmmpack_by_TgEmojiBot": "en", "phrases2_by_TgEmojiBot": "ru", "AlphabetFonts": "en", "LettersandNumbersEmoji": "en", "NeonTxT": "en", "NeonTxT2": "en", "TxtEmoji": "en", "iTxtEmoji": "en", "KeyBoardsEmoji": "en"});
+const TITLE_OVERRIDES = {"black_dust_xana_by_UAStickerbot": ["Чорний котик", "Black Cat"], "du_ganadi_moji_xana_by_UAStickerbot": ["Білі собачки", "White Dogs"], "du_ganadi_xanaa_by_UAStickerbot": ["Білі собачки", "White Dogs"], "emoji_prem_xana_by_UAStickerbot": ["Квіти й зірки", "Flowers and Stars"], "fluffy_star_by_UAStickerbot": ["Пухнасті котики", "Fluffy Cats"], "mikkiriki_emoji_by_UAStickerbot": ["Білий кролик", "White Rabbit"], "Mikkiriki_1_by_UAStickerbot": ["Білий кролик", "White Rabbit"], "randdom_xana_by_UAStickerbot": ["Маски й серця", "Masks and Hearts"], "the_spring_story_by_UAStickerbot": ["Весняні тваринки", "Spring Animals"], "strawberry_girl_moji_xana_by_UAStickerbot": ["Полунична дівчина", "Strawberry Girl"], "strawberry_girl_xana_by_UAStickerbot": ["Полунична дівчина", "Strawberry Girl"], "t4hell_xana_by_UAStickerbot": ["Фіолетова дівчина", "Purple Girl"], "HotHotHot": ["Гаряче", "Hot"], "MATRESHKA": ["Матрьошка", "Matryoshka"], "Boar90s": ["Кабанчик", "Little Boar"], "Crocosaurus": ["Крокодил", "Crocodile"], "LightningBug": ["Світлячок", "Firefly"], "TheMascot": ["Поні й вовк", "Pony and Wolf"], "abc1204_by_TgEmojiBot": ["Рожева абетка", "Pink Alphabet"], "flowers_max": ["Квіти", "Flowers"], "bunniks_vk": ["Кролики", "Bunnies"], "puppersnvk": ["Песики", "Puppies"], "ratrock": ["Щур рокер", "Rocker Rat"], "birdbrain_moe": ["Ворон Морон", "Voron Moron"]};
 async function enrichPackTitles(p) {
   if (LANGUAGE_OVERRIDES[p.shortName]) p.language = LANGUAGE_OVERRIDES[p.shortName];
+  else if (/канал/.test(p.desc || '') && p.language === 'uk') p.language = 'none';
   let base = cleanPackTitle(p.tgTitle || p.title);
   if (base.replace(/[^A-Za-zА-Яа-яЁёІіЇїЄєҐґ]/g, '').length < 3) base = titleFromShortName(p.shortName, p.theme);
   if (!base) return;
@@ -258,6 +261,7 @@ async function enrichPackTitles(p) {
   const en = src === 'en' ? base : await translateText(base, 'uk', 'en');
   p.title = uk || base;
   p.titleEn = en || base;
+  if (TITLE_OVERRIDES[p.shortName]) { p.title = TITLE_OVERRIDES[p.shortName][0]; p.titleEn = TITLE_OVERRIDES[p.shortName][1]; }
   p.tgTitle = p.tgTitle || base;
   const tagSet = new Set(core.generateTags({
     title: [base, uk, en].join(' '), theme: p.theme, type: p.type,
@@ -266,10 +270,10 @@ async function enrichPackTitles(p) {
   for (const w of [uk, en, base].join(' ').toLowerCase().split(/[^a-zа-яёіїєґ0-9]+/i))
     if (w.length > 2) tagSet.add(w);
   p.tags = [...tagSet].slice(0, 40);
-  p.titlesEnriched = true;
+  p.titlesEnriched = 2;
 }
 async function enrichAllPackTitles() {
-  const queue = (db.packs || []).filter(p => !p.titlesEnriched || (LANGUAGE_OVERRIDES[p.shortName] && p.language !== LANGUAGE_OVERRIDES[p.shortName]));
+  const queue = (db.packs || []).filter(p => p.titlesEnriched !== 2 || (LANGUAGE_OVERRIDES[p.shortName] && p.language !== LANGUAGE_OVERRIDES[p.shortName]));
   console.log('title enrich queue', queue.length);
   let done = 0;
   async function worker() {
