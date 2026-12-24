@@ -67,7 +67,7 @@ function mapPack(p){
     tags:p.tags || [],
     rating:p.rating || {average:0, votes:0, fiveStars:0},
     myRating:p.myRating || 0,
-    clicks:p.clicks || 0, pop:p.pop || 0, pinned:p.pinned || 0,
+    clicks:p.clicks || 0, pop:p.pop || 0, pinned:p.pinned || 0, transparent:!!p.transparent,
     createdAt:p.createdAt ? Date.parse(p.createdAt) || 0 : 0
   };
 }
@@ -798,6 +798,10 @@ function compareByScore(a, b){
   var sa = packScore(a), sb = packScore(b);
   if (sb !== sa) return sb - sa;
   var ra = ratingOf(a), rb = ratingOf(b);
+  /* Немає топової популярності (pop однаковий) і немає оцінок:
+     першими — паки з частково прозорим фоном логотипа */
+  if (!ra.votes && !rb.votes && !!b.transparent !== !!a.transparent)
+    return (b.transparent ? 1 : 0) - (a.transparent ? 1 : 0);
   if (rb.votes !== ra.votes) return rb.votes - ra.votes;
   if (rb.average !== ra.average) return rb.average - ra.average;
   if ((b.createdAt || 0) !== (a.createdAt || 0)) return (b.createdAt || 0) - (a.createdAt || 0);
