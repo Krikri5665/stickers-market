@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const core = require('./lib/core');
+const TRANSPARENT_LOGOS = require('./lib/transparent');
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -141,7 +142,7 @@ const POPULARITY = {"animegirlfromkpi": 10029, "Lappland_and_Texas": 9159, "LowT
 function publicPack(p, device) {
   const rating = core.ratingOf(db.ratings, p.id);
   const mine = device ? db.ratings.find(r => r.packId === p.id && r.device === device) : null;
-  return { ...p, pop: POPULARITY[p.shortName] || p.clicks || 0, rating, myRating: mine ? mine.stars : null, own: !!device && p.ownerDevice === device };
+  return { ...p, pop: POPULARITY[p.shortName] || p.clicks || 0, transparent: TRANSPARENT_LOGOS.has(p.shortName), rating, myRating: mine ? mine.stars : null, own: !!device && p.ownerDevice === device };
 }
 // simple per-IP rate limit for writes
 const hits = new Map();
